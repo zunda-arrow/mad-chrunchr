@@ -1,5 +1,6 @@
 package online.jacobhaussman.crunchr.context
 
+import online.jacobhaussman.crunchr.math.allParens
 import online.jacobhaussman.crunchr.math.doMath
 
 /* Make the calculator do the things
@@ -11,13 +12,13 @@ class CalcContext() {
     private var history: ArrayList<String> = ArrayList<String>();
     private var clearInputIfNextInputIsNotOperator = false
 
-   public fun addCharacter(c: Char) {
-       // If we crunched, or took from history then do a new number we probably want to clear.
-       if (clearInputIfNextInputIsNotOperator and !"+-/*^(".contains(c)) {
-           clear()
-       }
-       clearInputIfNextInputIsNotOperator = false
-       this.currentInput += c;
+    public fun addString(s: String) {
+        // If we crunched, or took from history then do a new number we probably want to clear.
+        if (clearInputIfNextInputIsNotOperator and !"+-/*^(".contains(s)) {
+            clear()
+        }
+        clearInputIfNextInputIsNotOperator = false
+        this.currentInput += s;
     }
 
     public fun backspace() {
@@ -39,7 +40,7 @@ class CalcContext() {
             return;
         }
 
-        this.history.add(0, this.currentInput);
+        this.history.add(0, allParens(this.currentInput.toString())!! + " = " + res);
         clearInputIfNextInputIsNotOperator = true
 
         var strVal = res.toString();
@@ -51,7 +52,7 @@ class CalcContext() {
         this.currentInput = strVal;
     }
 
-    fun getContent(): String {
+    public fun getContent(): String {
         return this.currentInput;
     }
 

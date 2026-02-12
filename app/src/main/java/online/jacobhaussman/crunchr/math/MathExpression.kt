@@ -8,63 +8,130 @@ import kotlin.math.pow
 class ParseMathException(s: String) : Exception(s) {};
 
 abstract class MathExpression {
-     abstract fun calculate(): Double;
+    abstract fun pemdos(): MathExpression;
+    abstract fun calculate(): Double;
 }
 
 class Number(val n: Double) : MathExpression() {
+    override fun pemdos(): MathExpression {
+        return this;
+    }
+
     override fun calculate(): Double {
         return n;
     }
+
+    override fun toString(): String {
+        return "(" + n + ")";
+    };
 }
 
 class Plus(val a: MathExpression, val b: MathExpression) : MathExpression() {
+    override fun pemdos(): MathExpression {
+        return this;
+    }
+
     override fun calculate(): Double {
         return a.calculate() + b.calculate();
     }
+
+    override fun toString(): String {
+        return "(" + a + "+" + b + ")";
+    };
 }
+
 class Minus(val a: MathExpression, val b: MathExpression) : MathExpression() {
+    override fun pemdos(): MathExpression {
+        return this;
+    }
+
     override fun calculate(): Double {
         return a.calculate() - b.calculate();
     }
+
+    override fun toString(): String {
+        return "(" + a + "-" + b + ")";
+    };
 }
+
 class Multiply(val a: MathExpression, val b: MathExpression) : MathExpression() {
-    override fun calculate(): Double {
+    override fun pemdos(): MathExpression {
         if (b is Plus) {
-            return Plus(Multiply(a,  b.a), b.b).calculate();
+            return Plus(Multiply(a, b.a), b.b);
         }
         if (b is Minus) {
-            return Minus(Multiply(a,  b.a), b.b).calculate();
+            return Minus(Multiply(a, b.a), b.b);
         }
+        return this;
+    }
+
+    override fun calculate(): Double {
         return a.calculate() * b.calculate();
     }
-}
-class Divide(val a: MathExpression, val b: MathExpression) : MathExpression() {
-    override fun calculate(): Double {
-        if (b is Plus) {
-            return Plus(Divide(a,  b.a), b.b).calculate();
-        }
-        if (b is Minus) {
-            return Minus(Divide(a,  b.a), b.b).calculate();
-        }
 
-        return a.calculate() / b.calculate();
+    override fun toString(): String {
+        return "(" + a + "*" + b + ")";
     }
 }
-class Exp(val a: MathExpression, val b: MathExpression) : MathExpression() {
+
+
+class ParenMultiply(val a: MathExpression, val b: MathExpression) : MathExpression() {
+    override fun pemdos(): MathExpression {
+        return this;
+    }
+
     override fun calculate(): Double {
+        return a.calculate() * b.calculate();
+    }
+
+    override fun toString(): String {
+        return "(" + a + "(" + b + "))";
+    }
+}
+
+class Divide(val a: MathExpression, val b: MathExpression) : MathExpression() {
+    override fun pemdos(): MathExpression {
         if (b is Plus) {
-            return Plus(Exp(a,  b.a), b.b).calculate();
+            return Plus(Divide(a, b.a), b.b);
         }
         if (b is Minus) {
-            return Minus(Exp(a,  b.a), b.b).calculate();
+            return Minus(Divide(a, b.a), b.b);
+        }
+        return this;
+    }
+
+    override fun calculate(): Double {
+        return a.calculate() / b.calculate();
+    }
+
+    override fun toString(): String {
+        return "(" + a + "/" + b + ")";
+    }
+}
+
+class Exp(val a: MathExpression, val b: MathExpression) : MathExpression() {
+    override fun pemdos(): MathExpression {
+        if (b is Plus) {
+            return Plus(Exp(a, b.a), b.b);
+        }
+        if (b is Minus) {
+            return Minus(Exp(a, b.a), b.b)
         }
         if (b is Multiply) {
-            return Multiply(Exp(a,  b.a), b.b).calculate();
+            return Multiply(Exp(a, b.a), b.b)
         }
         if (b is Divide) {
-            return Divide(Exp(a,  b.a), b.b).calculate();
+            return Divide(Exp(a, b.a), b.b)
         }
+        return this;
+    }
+
+    override fun calculate(): Double {
         return a.calculate().pow(b.calculate());
+    }
+
+    override fun toString(): String {
+        return "(" + a + "^" + b + ")";
     }
 }
 
@@ -73,9 +140,16 @@ data class ParseMathResult(val exp: MathExpression, val remaining: String)
 
 public fun doMath(s: String): Double? {
     try {
-        return parseMathExpression(s).exp.calculate()
+        return parseMathExpression(s).exp.pemdos().calculate()
     } catch (e: ParseMathException) {
-        // Lets just return 0
+        return null;
+    }
+}
+
+public fun allParens(s: String): String? {
+    try {
+        return parseMathExpression(s).exp.pemdos().toString()
+    } catch (e: ParseMathException) {
         return null;
     }
 }
@@ -100,7 +174,7 @@ public fun parseMathExpression(s: String): ParseMathResult {
     }
 
     // NOTE: Array must contain all operators
-    while (arrayOf('-', '+', '*', '^', '/', '(').contains(expression.remaining[0])){
+    while (arrayOf('-', '+', '*', '^', '/', '(').contains(expression.remaining[0])) {
         expression = parseOperator(expression.exp, expression.remaining);
 
         if (expression.remaining.isEmpty()) {
@@ -132,7 +206,7 @@ fun parseOperator(left: MathExpression, s: String): ParseMathResult {
 
     if (operatorChar == '(') {
         val right = parseParenBlock(s);
-        val mult = Multiply(left, right.exp);
+        val mult = ParenMultiply(left, right.exp);
         return ParseMathResult(mult, right.remaining);
     }
 
@@ -173,5 +247,8 @@ fun parseParenBlock(s: String): ParseMathResult {
     if (expression.remaining[0] != ')') {
         throw ParseMathException("Expected `)`, found " + expression.remaining[0])
     }
-    return ParseMathResult(expression.exp, expression.remaining.slice(IntRange(1, expression.remaining.length - 1)));
+    return ParseMathResult(
+        expression.exp,
+        expression.remaining.slice(IntRange(1, expression.remaining.length - 1))
+    );
 }
