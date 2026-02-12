@@ -35,4 +35,11 @@ class ExampleUnitTest {
     fun testDecimal() {
         assertEquals(doMath("1.5+1.5"), 3.0, .01);
     }
+
+    @Test
+    fun testNegative() {
+        assertEquals(doMath("1+-1"), 0.0, .01);
+        assertEquals(doMath("1+-2"), -1.0, .01);
+        assertEquals(doMath("-1.5+-1.5"), -3.0, .01);
+    }
 }

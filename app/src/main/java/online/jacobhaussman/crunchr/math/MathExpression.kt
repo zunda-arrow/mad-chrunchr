@@ -29,16 +29,41 @@ class Minus(val a: MathExpression, val b: MathExpression) : MathExpression() {
 }
 class Multiply(val a: MathExpression, val b: MathExpression) : MathExpression() {
     override fun calculate(): Double {
+        if (b is Plus) {
+            return Plus(Multiply(a,  b.a), b.b).calculate();
+        }
+        if (b is Minus) {
+            return Minus(Multiply(a,  b.a), b.b).calculate();
+        }
         return a.calculate() * b.calculate();
     }
 }
 class Divide(val a: MathExpression, val b: MathExpression) : MathExpression() {
     override fun calculate(): Double {
+        if (b is Plus) {
+            return Plus(Divide(a,  b.a), b.b).calculate();
+        }
+        if (b is Minus) {
+            return Minus(Divide(a,  b.a), b.b).calculate();
+        }
+
         return a.calculate() / b.calculate();
     }
 }
 class Exp(val a: MathExpression, val b: MathExpression) : MathExpression() {
     override fun calculate(): Double {
+        if (b is Plus) {
+            return Plus(Exp(a,  b.a), b.b).calculate();
+        }
+        if (b is Minus) {
+            return Minus(Exp(a,  b.a), b.b).calculate();
+        }
+        if (b is Multiply) {
+            return Multiply(Exp(a,  b.a), b.b).calculate();
+        }
+        if (b is Divide) {
+            return Divide(Exp(a,  b.a), b.b).calculate();
+        }
         return a.calculate().pow(b.calculate());
     }
 }
@@ -46,8 +71,13 @@ class Exp(val a: MathExpression, val b: MathExpression) : MathExpression() {
 
 data class ParseMathResult(val exp: MathExpression, val remaining: String)
 
-public fun doMath(s: String): Double {
-    return parseMathExpression(s).exp.calculate()
+public fun doMath(s: String): Double? {
+    try {
+        return parseMathExpression(s).exp.calculate()
+    } catch (e: ParseMathException) {
+        // Lets just return 0
+        return null;
+    }
 }
 
 public fun parseMathExpression(s: String): ParseMathResult {
@@ -69,8 +99,8 @@ public fun parseMathExpression(s: String): ParseMathResult {
         return expression;
     }
 
-    // If we have
-    while (arrayOf('-', '+', '*', '^', '/').contains(expression.remaining[0])){
+    // NOTE: Array must contain all operators
+    while (arrayOf('-', '+', '*', '^', '/', '(').contains(expression.remaining[0])){
         expression = parseOperator(expression.exp, expression.remaining);
 
         if (expression.remaining.isEmpty()) {
@@ -82,17 +112,29 @@ public fun parseMathExpression(s: String): ParseMathResult {
 }
 
 fun parseNumber(s: String): ParseMathResult {
-    // @todo This can likely crash
-    val numberString = s.takeWhile { x -> x.isDigit() or (x == '.') }
-    if (numberString.length == 0) {
-        throw ParseMathException("Excepted string but got nothing:" + s);
+    if (s.length == 0) throw ParseMathException("Excepted string but got nothing");
+
+    var isNegative = false;
+    var s_ = s;
+    if (s[0] == '-') {
+        isNegative = true;
+        s_ = s.slice(IntRange(1, s.length - 1))
     }
-    val number = numberString.toDouble();
+    val numberString = s_.takeWhile { x -> x.isDigit() or (x == '.') }
+    if (numberString.length == 0) throw ParseMathException("Excepted number but got " + s);
+    var number = numberString.toDouble();
+    if (isNegative) number *= -1
     return ParseMathResult(Number(number), s.slice(IntRange(numberString.length, s.length - 1)));
 }
 
 fun parseOperator(left: MathExpression, s: String): ParseMathResult {
     val operatorChar = s[0];
+
+    if (operatorChar == '(') {
+        val right = parseParenBlock(s);
+        val mult = Multiply(left, right.exp);
+        return ParseMathResult(mult, right.remaining);
+    }
 
     // Lets remove the operator, we expect a number
     val remaining = s.slice(IntRange(1, s.length - 1))
@@ -124,6 +166,9 @@ fun parseOperator(left: MathExpression, s: String): ParseMathResult {
 }
 
 fun parseParenBlock(s: String): ParseMathResult {
+    if (s[0] != '(') {
+        throw ParseMathException("Expected `(`, found " + s[0])
+    }
     val expression = parseMathExpression(s.slice(IntRange(1, s.length - 1)));
     if (expression.remaining[0] != ')') {
         throw ParseMathException("Expected `)`, found " + expression.remaining[0])
